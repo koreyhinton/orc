@@ -19,7 +19,7 @@ This app's code is generated: bash scripts print the program, assembled with [or
 
 - A `main.sh` is the program. It prints the code inside a heredoc and inlines each snippet where it belongs with a backtick call: `` ` ./my-snippet.sh ${v}my_ ` ``.
 - Snippets (every other `.sh` a `main.sh` calls) are leaves. A snippet never runs another `.sh`: no backtick calls, `$(...)`, `source`, `.` or `./x.sh` of another script. Data passes from one snippet to the next through `main.sh`'s maps, so `main.sh` is the single place the program's flow reads top to bottom, one level deep.
-- `orc check` enforces this, and `build.sh` runs it first, so a violation fails the build locally before it reaches CI.
+- `orc check` enforces this (and that model files hold no functions; see Types), and `build.sh` runs it first, so a violation fails the build locally before it reaches CI.
 - Snippets print straight-line code that works anywhere it's inlined: inside a loop, an `if`, or a function's top. No functions, callbacks, early `return`, `break`, `continue` or `throw`; drive loops with a flag. No `if` whose whole body is another `if`. Follow the snippet rules in orc's `CLAUDE.md`.
 - A snippet does its one job. `main.sh` decides whether it runs, by wrapping the call in an `if`.
 
@@ -36,7 +36,13 @@ orc assembles compiled languages, where leading whitespace doesn't change what c
 
 ## Types
 
-If the app has its own types, and the language allows many types in one file, print them all from one `models.sh` that `main.sh` (and any tests) call between heredocs, so everything compiles against the same definitions. In a language that wants one type per file (Java), print one file per type instead.
+If the app has its own types, and the language allows many types in one file, print them all from one `models.sh` that `main.sh` (and any tests) call between heredocs, so everything compiles against the same definitions. In a language that wants one type per file (Java), print one file per type instead (in a `models/` folder).
+
+A model file prints types and constants only: no functions, methods or constructors (a Rust `impl` with an `fn new`, a helper that decides something). The app is imperative, so code that does something is a snippet, inlined where `main.sh` runs it. `orc check` fails on a line in a model file (`models.sh`, `model.sh`, or any `.sh` in a `models/` or `model/` folder) that defines one with `fn` or `function`.
+
+## Review
+
+`orc init` adds Claude Code's `orc-review` skill (`.claude/skills/orc-review/SKILL.md`), which runs `orc check` and reviews the app against these rules. `orc init` refreshes it when orc's copy changes, so keep the app's own review notes elsewhere.
 
 ## Bash details
 

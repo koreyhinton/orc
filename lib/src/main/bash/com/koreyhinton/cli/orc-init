@@ -29,8 +29,10 @@
 #
 # Then it plans the rest: LICENSE (AGPL-3.0; another license is replaced only
 # if you agree, or with --license agpl), .gitignore (missing lines appended),
-# ORC.md (orc's rules), CLAUDE.md and AGENTS.md (a pointer to ORC.md added),
-# orc-env.sh, build.sh (the pipelines) and .github/workflows/orc.yml.
+# ORC.md (orc's rules), the orc-review skill (.claude/skills/orc-review/
+# SKILL.md, so Claude Code can review the app against them), CLAUDE.md and
+# AGENTS.md (a pointer to ORC.md added), orc-env.sh, build.sh (the
+# pipelines) and .github/workflows/orc.yml.
 #
 # Nothing is written until the plan is shown and accepted (--yes accepts it,
 # --dry-run only shows it), so stopping at any question, Ctrl-C included,
@@ -592,6 +594,14 @@ if [[ ! -e ORC.md ]]; then
     orc_plan_write create ORC.md "${orc_templates}/ORC.md" no "orc's rules"
 elif ! cmp -s ORC.md "${orc_templates}/ORC.md"; then
     orc_plan_write update ORC.md "${orc_templates}/ORC.md" no "to this orc's rules"
+fi
+
+# the orc-review skill: orc's own (from orc's .claude/skills), kept current
+orc_skill=".claude/skills/orc-review/SKILL.md"
+if [[ ! -e "${orc_skill}" ]]; then
+    orc_plan_write create "${orc_skill}" "${orc_root}/${orc_skill}" no "reviews the app against orc's rules"
+elif ! cmp -s "${orc_skill}" "${orc_root}/${orc_skill}"; then
+    orc_plan_write update "${orc_skill}" "${orc_root}/${orc_skill}" no "to this orc's review"
 fi
 
 # CLAUDE.md: import ORC.md (Claude Code loads it with CLAUDE.md)
