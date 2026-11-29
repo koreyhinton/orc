@@ -47,9 +47,11 @@ set orc up around a project's layout (make the layout with the language's own to
 
     orc init
 
-check that only a main.sh calls snippets (build.sh runs this first):
+check that only a main.sh calls snippets, and that model files (models.sh, or a models/ folder) hold only types, no functions (build.sh runs this first):
 
     orc check
+
+`orc init` also adds the `orc-review` skill (`.claude/skills/orc-review/SKILL.md`), so Claude Code can review the app against orc's rules: run `orc check`, then the rules it can't grep for.
 
 ### example: a macroquad game
 

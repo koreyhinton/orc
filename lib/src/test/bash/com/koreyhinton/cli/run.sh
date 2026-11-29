@@ -493,6 +493,17 @@ test_init_again_refreshes_orc_md() {
     cmp -s ORC.md "${RN_CLI}/init/ORC.md" || fail "ORC.md wasn't refreshed"
 }
 
+test_init_copies_and_refreshes_the_review_skill() {
+    cargo_layout
+    orc init --yes > out.txt 2>&1 || fail "first orc init failed: $(cat out.txt)"
+    grep -q 'create    .claude/skills/orc-review/SKILL.md' out.txt || fail "the plan doesn't list the skill: $(cat out.txt)"
+    cmp -s .claude/skills/orc-review/SKILL.md "${RN_RT}/.claude/skills/orc-review/SKILL.md" || fail "the skill isn't orc's"
+    echo "an old review" > .claude/skills/orc-review/SKILL.md
+    orc init --yes > out.txt 2>&1 || fail "second orc init failed: $(cat out.txt)"
+    grep -q 'update    .claude/skills/orc-review/SKILL.md' out.txt || fail "the plan doesn't say so: $(cat out.txt)"
+    cmp -s .claude/skills/orc-review/SKILL.md "${RN_RT}/.claude/skills/orc-review/SKILL.md" || fail "the skill wasn't refreshed"
+}
+
 test_init_again_restores_the_claude_md_import() {
     cargo_layout
     orc init --yes > /dev/null 2>&1 || fail "first orc init failed"
@@ -507,7 +518,7 @@ test_init_again_restores_the_claude_md_import() {
 test_init_writes_the_whole_setup() {
     cargo_layout
     orc init --yes > out.txt 2>&1 || fail "orc init failed: $(cat out.txt)"
-    for path in LICENSE .gitignore ORC.md CLAUDE.md AGENTS.md orc-env.sh build.sh src/main.sh .github/workflows/orc.yml; do
+    for path in LICENSE .gitignore ORC.md CLAUDE.md AGENTS.md orc-env.sh build.sh src/main.sh .github/workflows/orc.yml .claude/skills/orc-review/SKILL.md; do
         [[ -f "${path}" ]] || fail "missing ${path}"
     done
     for path in orc-env.sh build.sh src/main.sh; do
@@ -906,6 +917,65 @@ test_check_skips_what_git_ignores() {
     write_snippet history/old/main.sh '` ./bad.sh ${v}b_ `'
     write_snippet history/old/bad.sh './worse.sh'
     orc check > out.txt 2>&1 || fail "checked an ignored folder: $(cat out.txt)"
+}
+
+# ---- orc check: models are types ----
+
+# a model file's line defining a function (or a constructor, or a method)
+RN_FUNCTIONS=(
+    '    fn can_place(kind: Kind) -> bool {'
+    '        fn new(id: u32) -> Unit {'
+    'pub fn helper() {}'
+    'function makeUnit(id) {'
+    '    export function load(path: string) {'
+    'impl Unit { fn new() -> Unit { Unit {} } }'
+)
+
+# a model file's lines that only declare types and constants, or mention a
+# function without defining one
+RN_TYPES=(
+    '    struct Unit { id: u32, fn_count: u32 }'
+    '    const MAX: u32 = 4;'
+    '    enum Tool { Axe, Pickaxe }'
+    '# helpers (fn or function) go in snippets'
+    '    let callback: fn(u32) = noop;'
+    '    // a defn, a fnord, my_function'
+)
+
+test_check_flags_a_function_in_any_model_file() {
+    write_snippet src/main.sh 'echo'
+    for path in src/models.sh src/model.sh src/models/units.sh src/model/units.sh; do
+        for line in "${RN_FUNCTIONS[@]}"; do
+            rm -rf src/models.sh src/model.sh src/models src/model
+            write_snippet "${path}" 'cat << EOF' "${line}" 'EOF'
+            orc check > out.txt 2>&1
+            [[ $? -eq 1 ]] || fail "${path}: missed: ${line}"
+            grep -q "${path}:5: defines a function" out.txt || fail "${path}: doesn't name ${path}:5: $(cat out.txt)"
+        done
+    done
+}
+
+test_check_lets_types_through_in_model_files() {
+    write_snippet src/main.sh './models.sh'
+    write_snippet src/models.sh 'cat << EOF' "${RN_TYPES[@]}" 'EOF'
+    orc check > out.txt 2>&1 || fail "a model file with only types was flagged: $(cat out.txt)"
+}
+
+test_check_leaves_functions_outside_model_files_to_the_review() {
+    write_snippet src/main.sh '` ./a.sh ${v}a_ `'
+    write_snippet src/a.sh 'cat << EOF' 'fn helper() {}' 'EOF'
+    write_snippet src/remodels.sh 'cat << EOF' 'fn helper() {}' 'EOF'
+    orc check > out.txt 2>&1 || fail "a function outside a model file was flagged: $(cat out.txt)"
+}
+
+test_check_reports_both_rules() {
+    write_snippet src/main.sh '` ./a.sh ${v}a_ `'
+    write_snippet src/a.sh './b.sh'
+    write_snippet src/models.sh 'cat << EOF' 'fn new() {}' 'EOF'
+    orc check > out.txt 2>&1
+    [[ $? -eq 1 ]] || fail "exit $?, want 1"
+    grep -q 'src/a.sh:4: runs a script' out.txt || fail "lost the leaves rule: $(cat out.txt)"
+    grep -q 'src/models.sh:5: defines a function' out.txt || fail "lost the models rule: $(cat out.txt)"
 }
 
 test_check_needs_a_main_sh() {

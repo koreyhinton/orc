@@ -60,3 +60,10 @@ orc_called_scripts() {
         | grep -oE '(^|[[:space:]`"'"'"'(;|&])(\./)?[A-Za-z0-9_.][A-Za-z0-9_./-]*\.sh' \
         | sed -E 's/^[[:space:]`"'"'"'(;|&]//' | sort -u
 }
+
+# orc_functions <file>: print "<line>:<text>" for each line of <file> that
+# defines a function (fn or function, then a name), skipping bash comment
+# lines
+orc_functions() {
+    grep -nE '(^|[^A-Za-z0-9_])(fn|function)[[:space:]]+[A-Za-z]' "$1" | grep -vE '^[0-9]+:[[:space:]]*#'
+}

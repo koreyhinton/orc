@@ -19,6 +19,12 @@
 # isn't a call. Sourcing orc's nsmap tools (. ${NSMAP}/bind) is allowed:
 # they aren't .sh files.
 #
+# Rule: models are types. A model file (models.sh or model.sh, or any .sh in
+# a models/ or model/ folder) prints the app's types and constants only, no
+# functions: no line, outside a bash comment, that defines one with fn or
+# function (a constructor or method included). orc apps are imperative: code
+# that does something goes in a snippet, inlined where main.sh runs it.
+#
 # In a git work tree, folders .gitignore excludes are skipped.
 #
 # Prints each violation as file:line and exits 1 if there are any, or 2 if
@@ -62,8 +68,23 @@ for orc_file in "${orc_snippets[@]}"; do
     done < <(orc_calls "${orc_file}")
 done
 
+# every model file: no functions
+orc_models_failed=0
+while IFS= read -r orc_model; do
+    while IFS= read -r orc_hit; do
+        echo "${orc_model}:${orc_hit%%:*}: defines a function, but a model file prints only types and constants:" >&2
+        echo "    ${orc_hit#*:}" | sed 's/^ *\(.*\)/    \1/' >&2
+        orc_models_failed=1
+    done < <(orc_functions "${orc_model}")
+done < <(orc_list_files "${orc_dir}" | grep -E '(^|/)models?\.sh$|(^|/)models?/[^/]*\.sh$')
+
 if [[ ${orc_failed} -ne 0 ]]; then
     echo "orc check: failed. Call each snippet from main.sh instead, and pass data through main.sh's maps." >&2
+fi
+if [[ ${orc_models_failed} -ne 0 ]]; then
+    echo "orc check: failed. Move each function's code into a snippet, inlined where main.sh needs it." >&2
+fi
+if [[ ${orc_failed} -ne 0 || ${orc_models_failed} -ne 0 ]]; then
     exit 1
 fi
 echo "orc check: ok (${#orc_mains[@]} main.sh, ${#orc_snippets[@]} snippets)"

@@ -9,7 +9,7 @@
 #   build.sh, or by hand into a shell), so it returns rather than exits, and
 #   never closes the caller's shell.
 
-ORC_CORE_V="0.1.0"
+ORC_CORE_V="0.2.0"
 
 if [[ "${1}" != "${ORC_CORE_V}" ]]; then
     echo "Error: invalid orc core version specified. Requested: ${1}, provided: ${ORC_CORE_V}" 1>&2
