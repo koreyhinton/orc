@@ -78,7 +78,7 @@ so it must work anywhere. Report, with `file:line`:
 
 ## 5. Names
 
-- Each snippet takes its namespace as `v=$1` and prefixes its own variables `${v}`, so two
+- Each snippet sets `v` to its first argument (the namespace it's called with) and prefixes its own variables `${v}`, so two
   snippets inlined in one scope never clash. Report an unprefixed variable in printed code.
 - Inputs and outputs are bound with `. ${NSMAP}/bind ${v} Name ...` and used as `${!name}`.
   `bind` lowercases each name into a shell variable: report a bind name that lowercases to
@@ -86,6 +86,12 @@ so it must work anywhere. Report, with `file:line`:
   `bind_*`), and a generated variable named `v`.
 - Outputs left unmapped get the namespaced name (`mn_my_Output`); report one `main.sh` reads
   under a different name.
+- Report exports a `main.sh` doesn't need (check each `main.sh` only, not test scripts): a snippet whose bound names all map to plain
+  variables made only for that call and read nowhere else (`export ${v}err_Title=name`,
+  `export ${v}err_Error=error`, with `name` and `error` used only by `page-error.sh`). Those
+  variables should take the namespaced names (`${v}err_Title`, `${v}err_Error`) and the exports
+  go, so the call site shows which snippet they feed. Leave the exports when any bound name
+  maps to something else the program uses.
 
 ## 6. Generated files
 

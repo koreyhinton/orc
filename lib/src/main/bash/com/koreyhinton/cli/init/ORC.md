@@ -27,6 +27,7 @@ This app's code is generated: bash scripts print the program, assembled with [or
 
 - `v` is the bash namespace variable. `main.sh` sets `v=${1:-mn_}`, and each snippet takes its namespace as `v=$1`.
 - Map a snippet's inputs and outputs to names in `main.sh` with exports (`export ${v}my_Input=input`). Inside the snippet, bind them with `. ${NSMAP}/bind ${v} Input Output` and use them as `${!input}`, `${!output}`. Outputs left unmapped get the namespaced name (`mn_my_Output`).
+- In a `main.sh`, skip the exports when a snippet's values are its own: every name it binds would map to a variable that exists only to feed that one call, and nothing else reads. Name those variables with the snippet's namespace instead, so the call site shows which snippet they belong to: `let ${v}err_Title = ...;` and `if let Some(${v}err_Error) = ...` before `` ` ./page-error.sh ${v}err_ ` ``, in place of `export ${v}err_Title=name` and `export ${v}err_Error=error`. Keep the exports when any bound name maps to something else the program uses (`page.canvas`, a value read again later).
 - A snippet's own variables are prefixed `${v}` (`${v}count`), so two snippets inlined in one scope never clash.
 - `bind` turns each name into a lowercase shell variable (`Vel` becomes `vel`). Don't bind a name that lowercases to `v`, or to anything else the snippet uses in bash (`priv`, `bind_*`), and don't name a generated variable `v`.
 
